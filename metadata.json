@@ -1,0 +1,6 @@
+{
+  "name": "SafeAudit 45001",
+  "description": "Bilingual Arabic and English ISO 45001 internal OH&S audit management platform with multi-company isolation, immutable audit snapshots, evidence management, and PDF reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

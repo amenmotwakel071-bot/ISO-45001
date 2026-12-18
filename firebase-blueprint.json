@@ -1,0 +1,303 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile isolated per user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ar"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "UserMembership": {
+      "title": "UserMembership",
+      "description": "User-scoped index of companies the user belongs to.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "companyNameAr": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "auditor", "viewer"] },
+        "isSampleData": { "type": "boolean" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "companyName", "companyNameAr", "role", "isSampleData", "joinedAt"]
+    },
+    "CompanyInvite": {
+      "title": "CompanyInvite",
+      "description": "Email-targeted invitation for an auditor or admin to join a specific company.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "companyNameAr": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "invitedEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin", "auditor", "viewer"] },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "companyName", "companyNameAr", "invitedEmail", "role", "createdByUid", "createdAt"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Tenant organization conducting internal ISO 45001 audits.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "nameAr": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "industry": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "industryAr": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "countryAr": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "isSampleData": { "type": "boolean" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "nameAr", "industry", "industryAr", "country", "countryAr", "isSampleData", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "CompanyMember": {
+      "title": "CompanyMember",
+      "description": "Authoritative company membership and role record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "auditor", "viewer"] },
+        "inviteId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "inviteId", "joinedAt"]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "Department or site unit within a company.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "nameAr": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "managerName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "isSampleData": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "nameAr", "code", "managerName", "description", "isSampleData", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "ChecklistTemplate": {
+      "title": "ChecklistTemplate",
+      "description": "Reusable ISO 45001 internal audit checklist template.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleAr": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 800 },
+        "descriptionAr": { "type": "string", "minLength": 0, "maxLength": 800 },
+        "standardVersion": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "isSampleData": { "type": "boolean" },
+        "questionCount": { "type": "integer" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "titleAr", "description", "descriptionAr", "standardVersion", "isSampleData", "questionCount", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "TemplateQuestion": {
+      "title": "TemplateQuestion",
+      "description": "Question belonging to an ISO 45001 checklist template.",
+      "type": "object",
+      "properties": {
+        "clauseCode": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "clauseTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "clauseTitleAr": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "questionText": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "questionTextAr": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "guidance": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "guidanceAr": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "sortOrder": { "type": "integer" },
+        "isRequired": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clauseCode", "clauseTitle", "clauseTitleAr", "questionText", "questionTextAr", "guidance", "guidanceAr", "sortOrder", "isRequired", "createdAt", "updatedAt"]
+    },
+    "Audit": {
+      "title": "Audit",
+      "description": "Internal ISO 45001 audit session with immutable question snapshots.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleAr": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "templateId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "templateTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "templateTitleAr": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "departmentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "departmentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "departmentNameAr": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "leadAuditorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "leadAuditorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "leadAuditorEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "auditDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["planned", "in_progress", "completed"] },
+        "scope": { "type": "string", "minLength": 0, "maxLength": 800 },
+        "scopeAr": { "type": "string", "minLength": 0, "maxLength": 800 },
+        "totalQuestions": { "type": "integer" },
+        "answeredCount": { "type": "integer" },
+        "conformingCount": { "type": "integer" },
+        "nonConformingCount": { "type": "integer" },
+        "observationCount": { "type": "integer" },
+        "naCount": { "type": "integer" },
+        "isSampleData": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "titleAr", "templateId", "templateTitle", "templateTitleAr", "departmentId", "departmentName", "departmentNameAr", "leadAuditorUid", "leadAuditorName", "leadAuditorEmail", "auditDate", "status", "scope", "scopeAr", "totalQuestions", "answeredCount", "conformingCount", "nonConformingCount", "observationCount", "naCount", "isSampleData", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "AuditQuestionSnapshot": {
+      "title": "AuditQuestionSnapshot",
+      "description": "Immutable copy of a checklist question frozen at audit creation.",
+      "type": "object",
+      "properties": {
+        "sourceQuestionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clauseCode": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "clauseTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "clauseTitleAr": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "questionText": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "questionTextAr": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "guidance": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "guidanceAr": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "sortOrder": { "type": "integer" },
+        "isRequired": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sourceQuestionId", "clauseCode", "clauseTitle", "clauseTitleAr", "questionText", "questionTextAr", "guidance", "guidanceAr", "sortOrder", "isRequired", "createdAt"]
+    },
+    "AuditResponse": {
+      "title": "AuditResponse",
+      "description": "Auditor evaluation response for a specific audit question snapshot.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clauseCode": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["conforming", "non_conforming", "observation", "not_applicable"] },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionId", "clauseCode", "status", "notes", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "AuditEvidence": {
+      "title": "AuditEvidence",
+      "description": "Private evidence file metadata linked to an audit response.",
+      "type": "object",
+      "properties": {
+        "responseId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "mimeType": { "type": "string", "enum": ["application/pdf", "image/jpeg", "image/png", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"] },
+        "fileSize": { "type": "integer" },
+        "storageKey": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "uploadedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "uploadedByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["responseId", "questionId", "fileName", "mimeType", "fileSize", "storageKey", "uploadedByUid", "uploadedByName", "createdAt"]
+    },
+    "AuditFinding": {
+      "title": "AuditFinding",
+      "description": "Nonconformity, observation, or improvement finding tracked to closure.",
+      "type": "object",
+      "properties": {
+        "auditId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "auditTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "auditTitleAr": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "questionId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "clauseCode": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "departmentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "departmentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "departmentNameAr": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "severity": { "type": "string", "enum": ["major_nc", "minor_nc", "observation", "opportunity"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "titleAr": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "rootCause": { "type": "string", "minLength": 0, "maxLength": 1500 },
+        "correctiveAction": { "type": "string", "minLength": 0, "maxLength": 1500 },
+        "assigneeName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "dueDate": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "verified", "closed"] },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["auditId", "auditTitle", "auditTitleAr", "questionId", "clauseCode", "departmentId", "departmentName", "departmentNameAr", "severity", "title", "titleAr", "description", "rootCause", "correctiveAction", "assigneeName", "dueDate", "status", "createdByUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile data accessible only by the authenticated owner."
+    },
+    "/users/{userId}/memberships/{companyId}": {
+      "schema": { "$ref": "#/entities/UserMembership" },
+      "description": "User-scoped index of company memberships."
+    },
+    "/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/CompanyInvite" },
+      "description": "Company invitations targeted to specific verified emails."
+    },
+    "/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Root company tenant documents."
+    },
+    "/companies/{companyId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/CompanyMember" },
+      "description": "Authoritative company membership and RBAC role store."
+    },
+    "/companies/{companyId}/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/CompanyInvite" },
+      "description": "Admin-scoped view of pending company invitations."
+    },
+    "/companies/{companyId}/departments/{departmentId}": {
+      "schema": { "$ref": "#/entities/Department" },
+      "description": "Company departments."
+    },
+    "/companies/{companyId}/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/ChecklistTemplate" },
+      "description": "Company ISO 45001 checklist templates."
+    },
+    "/companies/{companyId}/templates/{templateId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/TemplateQuestion" },
+      "description": "Questions within a checklist template."
+    },
+    "/companies/{companyId}/audits/{auditId}": {
+      "schema": { "$ref": "#/entities/Audit" },
+      "description": "Company internal audits."
+    },
+    "/companies/{companyId}/audits/{auditId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/AuditQuestionSnapshot" },
+      "description": "Immutable snapshots of checklist questions taken when an audit is created."
+    },
+    "/companies/{companyId}/audits/{auditId}/responses/{responseId}": {
+      "schema": { "$ref": "#/entities/AuditResponse" },
+      "description": "Saved auditor responses for an audit."
+    },
+    "/companies/{companyId}/audits/{auditId}/evidence/{evidenceId}": {
+      "schema": { "$ref": "#/entities/AuditEvidence" },
+      "description": "Private evidence file metadata linked to an audit response."
+    },
+    "/companies/{companyId}/findings/{findingId}": {
+      "schema": { "$ref": "#/entities/AuditFinding" },
+      "description": "Company audit findings and corrective actions."
+    }
+  }
+}

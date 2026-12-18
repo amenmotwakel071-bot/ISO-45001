@@ -1,0 +1,588 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isCompanyMember(companyId) {
+      return isVerified() && exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
+    }
+
+    function memberRole(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
+    }
+
+    function isCompanyAdmin(companyId) {
+      return isCompanyMember(companyId) && memberRole(companyId) == 'admin';
+    }
+
+    function isCompanyAuditorOrAdmin(companyId) {
+      return isCompanyMember(companyId) && memberRole(companyId) in ['admin', 'auditor'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.preferredLanguage in ['en', 'ar']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserMembership(data, companyId) {
+      return data.keys().hasAll(['companyId', 'companyName', 'companyNameAr', 'role', 'isSampleData', 'joinedAt'])
+        && data.keys().hasOnly(['companyId', 'companyName', 'companyNameAr', 'role', 'isSampleData', 'joinedAt'])
+        && data.companyId == companyId
+        && isValidId(data.companyId)
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160
+        && data.companyNameAr is string && data.companyNameAr.size() <= 160
+        && data.role in ['admin', 'auditor', 'viewer']
+        && data.isSampleData is bool
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['companyId', 'companyName', 'companyNameAr', 'invitedEmail', 'role', 'createdByUid', 'createdAt'])
+        && data.keys().hasOnly(['companyId', 'companyName', 'companyNameAr', 'invitedEmail', 'role', 'createdByUid', 'createdAt'])
+        && isValidId(data.companyId)
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160
+        && data.companyNameAr is string && data.companyNameAr.size() <= 160
+        && data.invitedEmail is string && data.invitedEmail.size() >= 3 && data.invitedEmail.size() <= 200
+        && data.role in ['admin', 'auditor', 'viewer']
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCompany(data) {
+      return data.keys().hasAll(['name', 'nameAr', 'industry', 'industryAr', 'country', 'countryAr', 'isSampleData', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'nameAr', 'industry', 'industryAr', 'country', 'countryAr', 'isSampleData', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.nameAr is string && data.nameAr.size() <= 160
+        && data.industry is string && data.industry.size() >= 1 && data.industry.size() <= 120
+        && data.industryAr is string && data.industryAr.size() <= 120
+        && data.country is string && data.country.size() >= 1 && data.country.size() <= 100
+        && data.countryAr is string && data.countryAr.size() <= 100
+        && data.isSampleData is bool
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyMember(data, memberUid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'inviteId', 'joinedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'inviteId', 'joinedAt'])
+        && data.uid == memberUid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['admin', 'auditor', 'viewer']
+        && data.inviteId is string && data.inviteId.size() <= 128
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidDepartment(data) {
+      return data.keys().hasAll(['name', 'nameAr', 'code', 'managerName', 'description', 'isSampleData', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'nameAr', 'code', 'managerName', 'description', 'isSampleData', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.nameAr is string && data.nameAr.size() <= 120
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 32
+        && data.managerName is string && data.managerName.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && data.isSampleData is bool
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTemplate(data) {
+      return data.keys().hasAll(['title', 'titleAr', 'description', 'descriptionAr', 'standardVersion', 'isSampleData', 'questionCount', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'titleAr', 'description', 'descriptionAr', 'standardVersion', 'isSampleData', 'questionCount', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.titleAr is string && data.titleAr.size() <= 200
+        && data.description is string && data.description.size() <= 800
+        && data.descriptionAr is string && data.descriptionAr.size() <= 800
+        && data.standardVersion is string && data.standardVersion.size() >= 1 && data.standardVersion.size() <= 40
+        && data.isSampleData is bool
+        && data.questionCount is int && data.questionCount >= 0 && data.questionCount <= 500
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTemplateQuestion(data) {
+      return data.keys().hasAll(['clauseCode', 'clauseTitle', 'clauseTitleAr', 'questionText', 'questionTextAr', 'guidance', 'guidanceAr', 'sortOrder', 'isRequired', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['clauseCode', 'clauseTitle', 'clauseTitleAr', 'questionText', 'questionTextAr', 'guidance', 'guidanceAr', 'sortOrder', 'isRequired', 'createdAt', 'updatedAt'])
+        && data.clauseCode is string && data.clauseCode.size() >= 1 && data.clauseCode.size() <= 20
+        && data.clauseTitle is string && data.clauseTitle.size() >= 1 && data.clauseTitle.size() <= 160
+        && data.clauseTitleAr is string && data.clauseTitleAr.size() <= 160
+        && data.questionText is string && data.questionText.size() >= 1 && data.questionText.size() <= 1000
+        && data.questionTextAr is string && data.questionTextAr.size() <= 1000
+        && data.guidance is string && data.guidance.size() <= 1000
+        && data.guidanceAr is string && data.guidanceAr.size() <= 1000
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 5000
+        && data.isRequired is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAudit(data) {
+      return data.keys().hasAll(['title', 'titleAr', 'templateId', 'templateTitle', 'templateTitleAr', 'departmentId', 'departmentName', 'departmentNameAr', 'leadAuditorUid', 'leadAuditorName', 'leadAuditorEmail', 'auditDate', 'status', 'scope', 'scopeAr', 'totalQuestions', 'answeredCount', 'conformingCount', 'nonConformingCount', 'observationCount', 'naCount', 'isSampleData', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'titleAr', 'templateId', 'templateTitle', 'templateTitleAr', 'departmentId', 'departmentName', 'departmentNameAr', 'leadAuditorUid', 'leadAuditorName', 'leadAuditorEmail', 'auditDate', 'status', 'scope', 'scopeAr', 'totalQuestions', 'answeredCount', 'conformingCount', 'nonConformingCount', 'observationCount', 'naCount', 'isSampleData', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.titleAr is string && data.titleAr.size() <= 200
+        && isValidId(data.templateId)
+        && data.templateTitle is string && data.templateTitle.size() >= 1 && data.templateTitle.size() <= 200
+        && data.templateTitleAr is string && data.templateTitleAr.size() <= 200
+        && isValidId(data.departmentId)
+        && data.departmentName is string && data.departmentName.size() >= 1 && data.departmentName.size() <= 120
+        && data.departmentNameAr is string && data.departmentNameAr.size() <= 120
+        && data.leadAuditorUid is string && data.leadAuditorUid.size() >= 1 && data.leadAuditorUid.size() <= 128
+        && data.leadAuditorName is string && data.leadAuditorName.size() >= 1 && data.leadAuditorName.size() <= 120
+        && data.leadAuditorEmail is string && data.leadAuditorEmail.size() >= 3 && data.leadAuditorEmail.size() <= 200
+        && data.auditDate is string && data.auditDate.size() >= 4 && data.auditDate.size() <= 32
+        && data.status in ['planned', 'in_progress', 'completed']
+        && data.scope is string && data.scope.size() <= 800
+        && data.scopeAr is string && data.scopeAr.size() <= 800
+        && data.totalQuestions is int && data.totalQuestions >= 0 && data.totalQuestions <= 500
+        && data.answeredCount is int && data.answeredCount >= 0 && data.answeredCount <= 500
+        && data.conformingCount is int && data.conformingCount >= 0 && data.conformingCount <= 500
+        && data.nonConformingCount is int && data.nonConformingCount >= 0 && data.nonConformingCount <= 500
+        && data.observationCount is int && data.observationCount >= 0 && data.observationCount <= 500
+        && data.naCount is int && data.naCount >= 0 && data.naCount <= 500
+        && data.isSampleData is bool
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditSnapshot(data) {
+      return data.keys().hasAll(['sourceQuestionId', 'clauseCode', 'clauseTitle', 'clauseTitleAr', 'questionText', 'questionTextAr', 'guidance', 'guidanceAr', 'sortOrder', 'isRequired', 'createdAt'])
+        && data.keys().hasOnly(['sourceQuestionId', 'clauseCode', 'clauseTitle', 'clauseTitleAr', 'questionText', 'questionTextAr', 'guidance', 'guidanceAr', 'sortOrder', 'isRequired', 'createdAt'])
+        && isValidId(data.sourceQuestionId)
+        && data.clauseCode is string && data.clauseCode.size() >= 1 && data.clauseCode.size() <= 20
+        && data.clauseTitle is string && data.clauseTitle.size() >= 1 && data.clauseTitle.size() <= 160
+        && data.clauseTitleAr is string && data.clauseTitleAr.size() <= 160
+        && data.questionText is string && data.questionText.size() >= 1 && data.questionText.size() <= 1000
+        && data.questionTextAr is string && data.questionTextAr.size() <= 1000
+        && data.guidance is string && data.guidance.size() <= 1000
+        && data.guidanceAr is string && data.guidanceAr.size() <= 1000
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 5000
+        && data.isRequired is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditResponse(data) {
+      return data.keys().hasAll(['questionId', 'clauseCode', 'status', 'notes', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['questionId', 'clauseCode', 'status', 'notes', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.questionId)
+        && data.clauseCode is string && data.clauseCode.size() >= 1 && data.clauseCode.size() <= 20
+        && data.status in ['conforming', 'non_conforming', 'observation', 'not_applicable']
+        && data.notes is string && data.notes.size() <= 2000
+        && data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditEvidence(data) {
+      return data.keys().hasAll(['responseId', 'questionId', 'fileName', 'mimeType', 'fileSize', 'storageKey', 'uploadedByUid', 'uploadedByName', 'createdAt'])
+        && data.keys().hasOnly(['responseId', 'questionId', 'fileName', 'mimeType', 'fileSize', 'storageKey', 'uploadedByUid', 'uploadedByName', 'createdAt'])
+        && isValidId(data.responseId)
+        && isValidId(data.questionId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240
+        && data.mimeType in ['application/pdf', 'image/jpeg', 'image/png', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+        && data.fileSize is int && data.fileSize >= 1 && data.fileSize <= 5242880
+        && data.storageKey is string && data.storageKey.size() >= 1 && data.storageKey.size() <= 240
+        && data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128
+        && data.uploadedByName is string && data.uploadedByName.size() >= 1 && data.uploadedByName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFinding(data) {
+      return data.keys().hasAll(['auditId', 'auditTitle', 'auditTitleAr', 'questionId', 'clauseCode', 'departmentId', 'departmentName', 'departmentNameAr', 'severity', 'title', 'titleAr', 'description', 'rootCause', 'correctiveAction', 'assigneeName', 'dueDate', 'status', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['auditId', 'auditTitle', 'auditTitleAr', 'questionId', 'clauseCode', 'departmentId', 'departmentName', 'departmentNameAr', 'severity', 'title', 'titleAr', 'description', 'rootCause', 'correctiveAction', 'assigneeName', 'dueDate', 'status', 'createdByUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.auditId)
+        && data.auditTitle is string && data.auditTitle.size() >= 1 && data.auditTitle.size() <= 200
+        && data.auditTitleAr is string && data.auditTitleAr.size() <= 200
+        && data.questionId is string && data.questionId.size() <= 128
+        && data.clauseCode is string && data.clauseCode.size() >= 1 && data.clauseCode.size() <= 20
+        && isValidId(data.departmentId)
+        && data.departmentName is string && data.departmentName.size() >= 1 && data.departmentName.size() <= 120
+        && data.departmentNameAr is string && data.departmentNameAr.size() <= 120
+        && data.severity in ['major_nc', 'minor_nc', 'observation', 'opportunity']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.titleAr is string && data.titleAr.size() <= 240
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && data.rootCause is string && data.rootCause.size() <= 1500
+        && data.correctiveAction is string && data.correctiveAction.size() <= 1500
+        && data.assigneeName is string && data.assigneeName.size() <= 120
+        && data.dueDate is string && data.dueDate.size() <= 32
+        && data.status in ['open', 'in_progress', 'verified', 'closed']
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'email', 'updatedAt']);
+      allow delete: if false;
+
+      // User Memberships Index (Synchronized atomically with /companies/{companyId}/members/{userId})
+      match /memberships/{companyId} {
+        allow get: if isValidId(companyId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(companyId)
+          && isOwner(userId)
+          && isValidUserMembership(incoming(), companyId)
+          && incoming().joinedAt == request.time
+          && existsAfter(/databases/$(database)/documents/companies/$(companyId)/members/$(userId))
+          && getAfter(/databases/$(database)/documents/companies/$(companyId)/members/$(userId)).data.role == incoming().role;
+        allow update: if isValidId(userId)
+          && isValidId(companyId)
+          && isOwner(userId)
+          && isValidUserMembership(incoming(), companyId)
+          && incoming().companyId == existing().companyId
+          && incoming().isSampleData == existing().isSampleData
+          && incoming().joinedAt == existing().joinedAt
+          && exists(/databases/$(database)/documents/companies/$(companyId)/members/$(userId))
+          && get(/databases/$(database)/documents/companies/$(companyId)/members/$(userId)).data.role == incoming().role
+          && incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'companyNameAr', 'role']);
+        allow delete: if isValidId(companyId) && isOwner(userId);
+      }
+    }
+
+    // 2. Company Invitations (Scoped strictly by verified email for invitees)
+    match /invites/{inviteId} {
+      allow get: if isValidId(inviteId)
+        && isVerified()
+        && existing().invitedEmail == request.auth.token.email;
+      allow list: if isVerified()
+        && existing().invitedEmail == request.auth.token.email;
+      allow create: if isValidId(inviteId)
+        && isVerified()
+        && isValidInvite(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isCompanyAdmin(incoming().companyId);
+      allow update: if false;
+      allow delete: if isValidId(inviteId)
+        && isVerified()
+        && (existing().invitedEmail == request.auth.token.email || isCompanyAdmin(existing().companyId));
+    }
+
+    // 3. Companies (Master Tenant Root)
+    match /companies/{companyId} {
+      allow get: if isValidId(companyId) && isCompanyMember(companyId);
+      allow list: if false;
+      allow create: if isValidId(companyId)
+        && isVerified()
+        && isValidCompany(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role == 'admin';
+      allow update: if isValidId(companyId)
+        && isCompanyAdmin(companyId)
+        && isValidCompany(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().isSampleData == existing().isSampleData
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nameAr', 'industry', 'industryAr', 'country', 'countryAr', 'updatedAt']);
+      allow delete: if isValidId(companyId)
+        && isCompanyAdmin(companyId)
+        && existing().ownerUid == request.auth.uid;
+
+      // 3a. Company Members (RBAC Truth)
+      match /members/{memberUid} {
+        allow get: if isValidId(companyId) && isValidId(memberUid) && isCompanyMember(companyId);
+        allow list: if isCompanyMember(companyId);
+        allow create: if isValidId(companyId)
+          && isValidId(memberUid)
+          && isVerified()
+          && isValidCompanyMember(incoming(), memberUid)
+          && incoming().joinedAt == request.time
+          && (
+            (memberUid == request.auth.uid
+              && incoming().role == 'admin'
+              && incoming().inviteId == ''
+              && existsAfter(/databases/$(database)/documents/companies/$(companyId))
+              && getAfter(/databases/$(database)/documents/companies/$(companyId)).data.ownerUid == request.auth.uid)
+            || (isCompanyAdmin(companyId) && incoming().inviteId == '')
+            || (memberUid == request.auth.uid
+              && incoming().inviteId.size() > 0
+              && exists(/databases/$(database)/documents/invites/$(incoming().inviteId))
+              && get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.companyId == companyId
+              && get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.invitedEmail == request.auth.token.email
+              && incoming().role == get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.role)
+          );
+        allow update: if isValidId(companyId)
+          && isValidId(memberUid)
+          && isCompanyAdmin(companyId)
+          && isValidCompanyMember(incoming(), memberUid)
+          && incoming().uid == existing().uid
+          && incoming().email == existing().email
+          && incoming().inviteId == existing().inviteId
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName']);
+        allow delete: if isValidId(companyId)
+          && isValidId(memberUid)
+          && (isCompanyAdmin(companyId) || isOwner(memberUid));
+      }
+
+      // 3a-bis. Company Invites (Admin list & management view)
+      match /invites/{inviteId} {
+        allow get: if isValidId(companyId) && isValidId(inviteId) && isCompanyAdmin(companyId);
+        allow list: if isCompanyAdmin(companyId);
+        allow create: if isValidId(companyId)
+          && isValidId(inviteId)
+          && isCompanyAdmin(companyId)
+          && isValidInvite(incoming())
+          && incoming().companyId == companyId
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(companyId)
+          && isValidId(inviteId)
+          && isVerified()
+          && (isCompanyAdmin(companyId) || existing().invitedEmail == request.auth.token.email);
+      }
+
+      // 3b. Departments
+      match /departments/{departmentId} {
+        allow get: if isValidId(companyId) && isValidId(departmentId) && isCompanyMember(companyId);
+        allow list: if isCompanyMember(companyId);
+        allow create: if isValidId(companyId)
+          && isValidId(departmentId)
+          && isCompanyAdmin(companyId)
+          && isValidDepartment(incoming())
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(companyId)
+          && isValidId(departmentId)
+          && isCompanyAdmin(companyId)
+          && isValidDepartment(incoming())
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().isSampleData == existing().isSampleData
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nameAr', 'code', 'managerName', 'description', 'updatedAt']);
+        allow delete: if isValidId(companyId) && isValidId(departmentId) && isCompanyAdmin(companyId);
+      }
+
+      // 3c. Checklist Templates & Questions
+      match /templates/{templateId} {
+        allow get: if isValidId(companyId) && isValidId(templateId) && isCompanyMember(companyId);
+        allow list: if isCompanyMember(companyId);
+        allow create: if isValidId(companyId)
+          && isValidId(templateId)
+          && isCompanyAdmin(companyId)
+          && isValidTemplate(incoming())
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(companyId)
+          && isValidId(templateId)
+          && isCompanyAdmin(companyId)
+          && isValidTemplate(incoming())
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().isSampleData == existing().isSampleData
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'titleAr', 'description', 'descriptionAr', 'standardVersion', 'questionCount', 'updatedAt']);
+        allow delete: if isValidId(companyId) && isValidId(templateId) && isCompanyAdmin(companyId);
+
+        match /questions/{questionId} {
+          allow get: if isValidId(companyId) && isValidId(templateId) && isValidId(questionId) && isCompanyMember(companyId);
+          allow list: if isCompanyMember(companyId);
+          allow create: if isValidId(companyId)
+            && isValidId(templateId)
+            && isValidId(questionId)
+            && isCompanyAdmin(companyId)
+            && isValidTemplateQuestion(incoming())
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && existsAfter(/databases/$(database)/documents/companies/$(companyId)/templates/$(templateId));
+          allow update: if isValidId(companyId)
+            && isValidId(templateId)
+            && isValidId(questionId)
+            && isCompanyAdmin(companyId)
+            && isValidTemplateQuestion(incoming())
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['clauseCode', 'clauseTitle', 'clauseTitleAr', 'questionText', 'questionTextAr', 'guidance', 'guidanceAr', 'sortOrder', 'isRequired', 'updatedAt']);
+          allow delete: if isValidId(companyId) && isValidId(templateId) && isValidId(questionId) && isCompanyAdmin(companyId);
+        }
+      }
+
+      // 3d. Audits, Immutable Question Snapshots, Responses, and Evidence
+      match /audits/{auditId} {
+        allow get: if isValidId(companyId) && isValidId(auditId) && isCompanyMember(companyId);
+        allow list: if isCompanyMember(companyId);
+        allow create: if isValidId(companyId)
+          && isValidId(auditId)
+          && isCompanyAuditorOrAdmin(companyId)
+          && isValidAudit(incoming())
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/companies/$(companyId)/templates/$(incoming().templateId))
+          && exists(/databases/$(database)/documents/companies/$(companyId)/departments/$(incoming().departmentId));
+        allow update: if isValidId(companyId)
+          && isValidId(auditId)
+          && isCompanyAuditorOrAdmin(companyId)
+          && isValidAudit(incoming())
+          && incoming().templateId == existing().templateId
+          && incoming().departmentId == existing().departmentId
+          && incoming().isSampleData == existing().isSampleData
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isCompanyAdmin(companyId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'titleAr', 'leadAuditorUid', 'leadAuditorName', 'leadAuditorEmail', 'auditDate', 'status', 'scope', 'scopeAr', 'answeredCount', 'conformingCount', 'nonConformingCount', 'observationCount', 'naCount', 'updatedAt']))
+            || (existing().status != 'completed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'answeredCount', 'conformingCount', 'nonConformingCount', 'observationCount', 'naCount', 'updatedAt']))
+          );
+        allow delete: if isValidId(companyId) && isValidId(auditId) && isCompanyAdmin(companyId);
+
+        // Immutable Audit Question Snapshots (Cannot be updated after creation!)
+        match /questions/{questionId} {
+          allow get: if isValidId(companyId) && isValidId(auditId) && isValidId(questionId) && isCompanyMember(companyId);
+          allow list: if isCompanyMember(companyId);
+          allow create: if isValidId(companyId)
+            && isValidId(auditId)
+            && isValidId(questionId)
+            && isCompanyAuditorOrAdmin(companyId)
+            && isValidAuditSnapshot(incoming())
+            && incoming().createdAt == request.time
+            && existsAfter(/databases/$(database)/documents/companies/$(companyId)/audits/$(auditId));
+          allow update: if false;
+          allow delete: if isValidId(companyId) && isValidId(auditId) && isValidId(questionId) && isCompanyAdmin(companyId);
+        }
+
+        // Audit Responses
+        match /responses/{responseId} {
+          allow get: if isValidId(companyId) && isValidId(auditId) && isValidId(responseId) && isCompanyMember(companyId);
+          allow list: if isCompanyMember(companyId);
+          allow create: if isValidId(companyId)
+            && isValidId(auditId)
+            && isValidId(responseId)
+            && isCompanyAuditorOrAdmin(companyId)
+            && isValidAuditResponse(incoming())
+            && incoming().updatedByUid == request.auth.uid
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/companies/$(companyId)/audits/$(auditId))
+            && (get(/databases/$(database)/documents/companies/$(companyId)/audits/$(auditId)).data.status != 'completed' || isCompanyAdmin(companyId));
+          allow update: if isValidId(companyId)
+            && isValidId(auditId)
+            && isValidId(responseId)
+            && isCompanyAuditorOrAdmin(companyId)
+            && isValidAuditResponse(incoming())
+            && incoming().questionId == existing().questionId
+            && incoming().clauseCode == existing().clauseCode
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedByUid == request.auth.uid
+            && incoming().updatedAt == request.time
+            && (get(/databases/$(database)/documents/companies/$(companyId)/audits/$(auditId)).data.status != 'completed' || isCompanyAdmin(companyId))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedByUid', 'updatedAt']);
+          allow delete: if isValidId(companyId) && isValidId(auditId) && isValidId(responseId) && isCompanyAdmin(companyId);
+        }
+
+        // Audit Evidence Metadata
+        match /evidence/{evidenceId} {
+          allow get: if isValidId(companyId) && isValidId(auditId) && isValidId(evidenceId) && isCompanyMember(companyId);
+          allow list: if isCompanyMember(companyId);
+          allow create: if isValidId(companyId)
+            && isValidId(auditId)
+            && isValidId(evidenceId)
+            && isCompanyAuditorOrAdmin(companyId)
+            && isValidAuditEvidence(incoming())
+            && incoming().uploadedByUid == request.auth.uid
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/companies/$(companyId)/audits/$(auditId));
+          allow update: if false;
+          allow delete: if isValidId(companyId)
+            && isValidId(auditId)
+            && isValidId(evidenceId)
+            && (isCompanyAdmin(companyId) || (isCompanyAuditorOrAdmin(companyId) && existing().uploadedByUid == request.auth.uid));
+        }
+      }
+
+      // 3e. Audit Findings & Corrective Actions
+      match /findings/{findingId} {
+        allow get: if isValidId(companyId) && isValidId(findingId) && isCompanyMember(companyId);
+        allow list: if isCompanyMember(companyId);
+        allow create: if isValidId(companyId)
+          && isValidId(findingId)
+          && isCompanyAuditorOrAdmin(companyId)
+          && isValidFinding(incoming())
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/companies/$(companyId)/audits/$(incoming().auditId));
+        allow update: if isValidId(companyId)
+          && isValidId(findingId)
+          && isCompanyAuditorOrAdmin(companyId)
+          && isValidFinding(incoming())
+          && incoming().auditId == existing().auditId
+          && incoming().departmentId == existing().departmentId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isCompanyAdmin(companyId) && incoming().diff(existing()).affectedKeys().hasOnly(['severity', 'title', 'titleAr', 'description', 'rootCause', 'correctiveAction', 'assigneeName', 'dueDate', 'status', 'updatedAt']))
+            || (existing().status != 'closed' && incoming().diff(existing()).affectedKeys().hasOnly(['severity', 'title', 'titleAr', 'description', 'rootCause', 'correctiveAction', 'assigneeName', 'dueDate', 'status', 'updatedAt']))
+          );
+        allow delete: if isValidId(companyId) && isValidId(findingId) && isCompanyAdmin(companyId);
+      }
+    }
+  }
+}
